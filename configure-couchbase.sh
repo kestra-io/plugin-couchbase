@@ -6,14 +6,19 @@
 QUERY_URL="localhost:8093/query/service"
 AUTH="Administrator:password"
 
-# Runs a N1QL statement through the REST endpoint and succeeds only on "status": "success".
-n1ql_ok() {
-  curl -s -u "$AUTH" "$QUERY_URL" --data-urlencode "statement=$1" | grep -q '"status": *"success"'
+# Runs a N1QL statement through the REST endpoint and prints the JSON response.
+n1ql() {
+  curl -s --max-time 10 -u "$AUTH" "$QUERY_URL" --data-urlencode "statement=$1"
 }
 
-# Returns success when the given document id is found with a non-empty result.
+# Succeeds only on "status": "success".
+n1ql_ok() {
+  n1ql "$1" | grep -q '"status": *"success"'
+}
+
+# Succeeds when the statement returns exactly one row.
 doc_exists() {
-  curl -s -u "$AUTH" "$QUERY_URL" --data-urlencode "statement=$1" | grep -q '"resultCount": *1'
+  n1ql "$1" | grep -Eq '"resultCount": *1[,}[:space:]]'
 }
 
 # Polls a statement until it succeeds, up to $2 seconds.
@@ -69,3 +74,8 @@ cbq -e localhost:8093 -c "$AUTH" -f "$1"
 # cbq exits 0 even when a statement fails: verify the seed documents really exist.
 doc_exists 'SELECT RAW META().id FROM kestra USE KEYS "a-doc"' || { echo "Seed doc a-doc missing" >&2; exit 1; }
 doc_exists 'SELECT RAW META().id FROM kestra.`some-scope`.`some-collection` USE KEYS "a-scoped-collection-doc"' || { echo "Seed doc a-scoped-collection-doc missing" >&2; exit 1; }
+
+# CREATE PRIMARY INDEX can fail (index service not ready) while cbq still exits 0;
+# tests querying without USE KEYS need both primary indexes online.
+n1ql 'SELECT COUNT(*) AS n FROM system:indexes WHERE is_primary AND state = "online" AND ((keyspace_id = "kestra" AND bucket_id IS MISSING) OR (bucket_id = "kestra" AND scope_id = "some-scope" AND keyspace_id = "some-collection"))' \
+  | grep -Eq '"n": *2[,}[:space:]]' || { echo "Primary indexes not online" >&2; exit 1; }
