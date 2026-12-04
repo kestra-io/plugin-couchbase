@@ -1,4 +1,4 @@
-INSERT INTO kestra (KEY, VALUE)
+UPSERT INTO kestra (KEY, VALUE)
     VALUES ("a-doc",
             { "c_string" : "Kestra Doc",
                 "c_null": NULL,
@@ -18,15 +18,15 @@ INSERT INTO kestra (KEY, VALUE)
                 });
 
 CREATE
-    PRIMARY INDEX ON kestra;
+    PRIMARY INDEX IF NOT EXISTS ON kestra;
 
 CREATE
-    PRIMARY INDEX ON kestra.`some-scope`.`some-collection`;
+    PRIMARY INDEX IF NOT EXISTS ON kestra.`some-scope`.`some-collection`;
 
 BUILD INDEX ON kestra(`#primary`);
 
 BUILD INDEX ON kestra.`some-scope`.`some-collection`(`#primary`);
 
-INSERT INTO kestra.`some-scope`.`some-collection` (KEY, VALUE)
+UPSERT INTO kestra.`some-scope`.`some-collection` (KEY, VALUE)
     VALUES ("a-scoped-collection-doc",
             { "c_string" : "A collection doc" });
